@@ -1,0 +1,2 @@
+# Training/evaluation only. Runtime inference uses the Python standard library.
+scikit-learn==1.7.2

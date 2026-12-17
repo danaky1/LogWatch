@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LogWatch — анализ инцидентов</title>
+<style>
+:root{font-family:system-ui,sans-serif;color:#e6edf7;background:#101722}*{box-sizing:border-box}body{max-width:1280px;margin:auto;padding:32px}header{display:flex;justify-content:space-between;align-items:center}h1{margin-bottom:4px}p,.muted{color:#9baac0}section{margin-top:28px;background:#182232;padding:22px;border:1px solid #2b3a50;border-radius:12px}table{border-collapse:collapse;width:100%;font-size:14px}td,th{text-align:left;padding:12px 8px;border-bottom:1px solid #2b3a50;overflow-wrap:anywhere}th{color:#9baac0}button,input,select{font:inherit;background:#23334a;color:#fff;border:1px solid #4a607c;padding:9px;border-radius:6px}button{cursor:pointer}button:hover{background:#365071}.filters{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}.badge{color:#ffcb80}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}.scroll{overflow-x:auto}#error{color:#ff9e9e}#detail[hidden]{display:none}small{color:#9baac0}
+table{min-width:760px}th,button{white-space:nowrap}.filters input,.filters select{max-width:100%}@media(max-width:600px){body{padding:16px}section{padding:16px}header{gap:12px;flex-wrap:wrap}}
+.review-form{display:grid;gap:12px;max-width:480px}.review-form label{display:grid;gap:5px}.review-form textarea{font:inherit;color:inherit;background:#101722;border:1px solid #4a607c;border-radius:6px;padding:9px;resize:vertical}.review-form button{justify-self:start}#review-history li{margin-block:10px;overflow-wrap:anywhere}#review-error{color:#ff9e9e}
+.filters label{display:grid;gap:4px;color:#bfccde;font-size:13px}.filters{align-items:end}.pager{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-top:12px}button:disabled{opacity:.5;cursor:default}#evidence article{border-bottom:1px solid #2b3a50;padding-block:12px;overflow-wrap:anywhere}#evidence article p{margin-block:6px}dialog{background:#182232;color:inherit;border:1px solid #4a607c;border-radius:12px;width:min(760px,94vw);max-height:85vh}dialog::backdrop{background:#101722c9}[hidden]{display:none!important}
+</style>
+<header><div><h1>LogWatch</h1><p>Сбор логов и обнаружение инцидентов · <span id="classifier-name">загрузка режима</span></p></div><button id="refresh">Обновить</button></header>
+<div id="error" role="alert"></div>
+<section aria-labelledby="system-heading">
+  <h2 id="system-heading">Состояние системы</h2>
+  <p id="system-status" role="status">Проверяем источники и очереди…</p>
+  <p id="system-error" role="alert"></p>
+  <div class="scroll"><table><thead><tr><th>Источник</th><th>Последнее событие</th><th>Принято</th><th>Повторы</th><th>Отклонено</th><th>Задержка</th></tr></thead><tbody id="sources"></tbody></table></div>
+  <div id="quarantine-panel" hidden>
+    <h3>Карантин</h3><p>Исправьте неверную запись и отправьте её повторно. Исходная запись сохраняется для проверки.</p>
+    <div id="quarantine-items"></div>
+  </div>
+</section>
+<section><h2>Инциденты <small id="count"></small></h2>
+  <form id="incident-filters" class="filters">
+    <label>Сервис <input name="service"></label>
+    <label>Статус <select name="status"><option value="">Все</option><option value="open">Открыт</option><option value="confirmed">Подтверждён</option><option value="closed">Закрыт</option><option value="false_positive">Ложное срабатывание</option></select></label>
+    <label>Серьёзность <select name="severity"><option value="">Любая</option><option value="high">Высокая</option><option value="medium">Средняя</option><option value="low">Низкая</option></select></label>
+    <label>С <input name="since" type="datetime-local"></label><label>По <input name="until" type="datetime-local"></label>
+    <button>Применить</button>
+  </form>
+  <div class="scroll"><table><thead><tr><th>Тип</th><th>Сервис</th><th>Источник</th><th>Последнее событие</th><th>Серьёзность</th><th>Записей</th><th>Статус</th><th></th></tr></thead><tbody id="incidents"></tbody></table></div>
+  <div class="pager"><button id="incidents-prev" disabled>Назад</button><button id="incidents-next" disabled>Далее</button><span id="incidents-page"></span><button id="export-reviews">Выгрузить решения</button></div>
+</section>
+<section id="detail" hidden>
+  <button id="hide">Закрыть карточку</button>
+  <h2 id="detail-title"></h2><p id="reason"></p>
+  <p>Статус: <strong id="incident-status"></strong></p>
+  <p>Ответственный: <strong id="incident-assignee"></strong></p>
+  <form id="assign-form" class="filters"><label>Назначить <input id="assignee" maxlength="100" placeholder="Имя участника команды"></label><button>Назначить</button></form>
+  <p id="recovery" hidden></p><button id="previous-incident" hidden></button>
+  <form id="review-form" class="review-form">
+    <label>Решение <select id="review-status" required></select></label>
+    <label>Комментарий <textarea id="review-comment" rows="3" maxlength="1000"></textarea></label>
+    <button id="review-save" type="submit">Сохранить решение</button>
+  </form>
+  <p id="review-error" role="alert"></p>
+  <h3>История решений</h3><ul id="review-history"></ul>
+  <h3>Подтверждающие логи</h3><div id="evidence"></div>
+  <div class="pager"><button id="evidence-prev" disabled>Назад</button><button id="evidence-next" disabled>Далее</button></div>
+</section>
+<section><h2>События</h2>
+  <form id="event-filters" class="filters">
+    <label>Поиск по сообщению <input id="query" name="query"></label><label>Сервис <input id="service" name="service"></label>
+    <label>Категория <select id="category" name="category"><option value="">Все</option><option>authentication_failure</option><option>access_denied</option><option>dependency_unavailable</option><option>normal</option><option>unknown</option></select></label>
+    <label>Уровень <input name="level" placeholder="Например, ERROR"></label>
+    <label>С <input name="since" type="datetime-local"></label><label>По <input name="until" type="datetime-local"></label>
+    <button id="filter">Применить</button>
+  </form>
+  <div class="scroll"><table><thead><tr><th>Время</th><th>Сервис</th><th>Категория</th><th>Сообщение</th><th>Уровень</th><th></th></tr></thead><tbody id="events"></tbody></table></div>
+  <div class="pager"><button id="events-prev" disabled>Назад</button><button id="events-next" disabled>Далее</button><span id="events-page"></span></div>
+</section>
+<dialog id="raw-dialog" aria-label="Исходный журнал"><form method="dialog"><button>Закрыть</button></form><pre id="raw-log"></pre></dialog>
+<dialog id="quarantine-dialog" aria-label="Исправление записи">
+  <form method="dialog"><button>Закрыть</button></form>
+  <form id="retry-form" class="review-form"><label>Исправленный JSON<textarea id="retry-json" rows="16" required></textarea></label><button>Отправить повторно</button></form>
+  <p id="retry-error" role="alert"></p>
+</dialog>
+<script>
+const el=id=>document.getElementById(id);
+const names={brute_force:'Возможный подбор пароля',forbidden_access:'Массовые отказы доступа',database_unavailable:'Недоступность базы данных'};
+const statuses={open:'Открыт',confirmed:'Подтверждён',closed:'Закрыт',false_positive:'Ложное срабатывание'};
+const date=ts=>new Date(ts*1000).toLocaleString('ru-RU');
+async function api(url, options){const r=await fetch(url, options);if(!r.ok)throw Error('Ошибка сервера: '+r.status);return r.json()}
+function cell(row,text){const td=document.createElement('td');td.textContent=text;row.append(td);return td}
+let selectedId = null;
+let currentDetail = null;
+let detailRequest = 0;
+let operator = false;
+let evidenceCursors = [''];
+let evidenceNext = null;
+let quarantineId = null;
+let metricsPending = false;
+
+async function loadSystem(){
+  if(metricsPending) return;
+  metricsPending = true;
+  try {
+    const metrics = await api('/api/metrics');
+    const notices = [];
+    if(metrics.missing_sources.length) notices.push('Не поступали данные: ' + metrics.missing_sources.join(', '));
+    if(metrics.stale_sources?.length) notices.push('Давно нет событий: ' + metrics.stale_sources.join(', '));
+    notices.push('В карантине: ' + metrics.quarantine_pending);
+    if(metrics.fluentd) notices.push('Буфер Fluentd: ' + metrics.fluentd.bytes + ' байт');
+    if(metrics.postgres_queue) notices.push('Очередь обработки: ' + metrics.postgres_queue.pending_events + ', ошибочных задач: ' + metrics.postgres_queue.failed_jobs);
+    if(metrics.notifications) notices.push(metrics.notifications.enabled ?
+      'Уведомления: ожидают ' + metrics.notifications.pending + ', повторные попытки ' + metrics.notifications.retrying : 'Уведомления выключены');
+    el('system-status').textContent = notices.join(' · ');
+    el('sources').replaceChildren();
+    for(const source of metrics.sources){
+      const tr = document.createElement('tr');
+      [source.service, source.last_event_ts == null ? '—' : date(source.last_event_ts), source.accepted,
+        source.duplicates, source.rejected, source.last_delay_seconds == null ? '—' : source.last_delay_seconds.toFixed(1) + ' с'].forEach(value => cell(tr, value));
+      el('sources').append(tr);
+    }
+    el('quarantine-panel').hidden = !operator;
+    if(operator){
+      const rows = await api('/api/quarantine');
+      el('quarantine-items').replaceChildren();
+      for(const row of rows.filter(row => row.resolved_ts == null)){
+        const item = document.createElement('p');
+        item.textContent = `№${row.id} · ${row.service} · ${row.error} · `;
+        const button = document.createElement('button');
+        button.textContent = 'Исправить';
+        button.onclick = async () => {
+          try {
+            const record = await api('/api/quarantine/' + row.id);
+            quarantineId = row.id;
+            el('retry-json').value = JSON.stringify(JSON.parse(record.raw), null, 2);
+            el('retry-error').textContent = '';
+            el('quarantine-dialog').showModal();
+          } catch(error) { el('system-error').textContent = error.message; }
+        };
+        item.append(button);
+        el('quarantine-items').append(item);
+      }
+    }
+    el('system-error').textContent = '';
+  } catch(error) { el('system-error').textContent = 'Не удалось проверить состояние: ' + error.message; }
+  finally { metricsPending = false; }
+}
+el('retry-form').onsubmit = async event => {
+  event.preventDefault();
+  const button = event.currentTarget.querySelector('button');
+  button.disabled = true;
+  try {
+    const payload = JSON.parse(el('retry-json').value);
+    await api('/api/quarantine/' + quarantineId + '/retry', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload)});
+    el('quarantine-dialog').close();
+    await refresh();
+  } catch(error) { el('retry-error').textContent = error.message; }
+  finally { button.disabled = false; }
+};
+
+function rawButton(id){
+  const button = document.createElement('button');
+  button.textContent = 'Исходная запись';
+  button.onclick = async () => {
+    try {
+      const {raw} = await api('/api/events/' + id + '/raw');
+      el('raw-log').textContent = JSON.stringify(JSON.parse(raw), null, 2);
+      if(!el('raw-dialog').open) el('raw-dialog').showModal();
+    } catch(error) {
+      el('error').textContent = error.message;
+    }
+  };
+  return button;
+}
+
+function showEvidence(events, next){
+  evidenceNext = next;
+  el('evidence-prev').disabled = evidenceCursors.length === 1;
+  el('evidence-next').disabled = !next;
+  const list = el('evidence');
+  list.replaceChildren();
+  for(const entry of events){
+    const item = document.createElement('article');
+    const heading = document.createElement('strong');
+    const message = document.createElement('p');
+    const decision = document.createElement('small');
+    heading.textContent = [date(entry.ts), entry.service, entry.source_ip, entry.level].join(' · ');
+    message.textContent = entry.message;
+    decision.textContent = [entry.classifier, entry.decision_source, entry.decision_reason,
+      entry.confidence?.toFixed(3)].filter(Boolean).join(' · ');
+    item.append(heading, message, decision);
+    if(operator){
+      const actions = document.createElement('p');
+      actions.append(rawButton(entry.id));
+      item.append(actions);
+    }
+    list.append(item);
+  }
+}
+
+function showDetail(incident){
+  currentDetail = incident;
+  el('detail').hidden = false;
+  el('detail-title').textContent = names[incident.type] || incident.type;
+  el('reason').textContent = `${incident.reason}. Период: ${date(incident.start_ts)} — ${date(incident.end_ts)}`;
+  el('incident-status').textContent = statuses[incident.status];
+  el('incident-assignee').textContent = incident.assignee || 'Не назначен';
+  el('assign-form').hidden = !operator;
+  el('assignee').value = incident.assignee || '';
+  el('recovery').hidden = incident.recovered_ts == null;
+  if(incident.recovered_ts != null) el('recovery').textContent = 'Восстановление БД · ' + date(incident.recovered_ts);
+  el('previous-incident').hidden = incident.previous_incident_id == null;
+  if(incident.previous_incident_id != null){
+    el('previous-incident').textContent = 'Предыдущий эпизод №' + incident.previous_incident_id;
+    el('previous-incident').onclick = () => detail(incident.previous_incident_id);
+  }
+  el('review-form').hidden = !operator;
+  el('review-status').replaceChildren(new Option('Выберите решение', ''));
+  for(const status of incident.allowed_statuses){
+    el('review-status').add(new Option(status === 'open' ? 'Открыть повторно' : statuses[status], status));
+  }
+  el('review-comment').value = '';
+  el('review-comment').required = false;
+  el('review-error').textContent = '';
+  const history = el('review-history');
+  history.replaceChildren();
+  for(const review of incident.reviews){
+    const item = document.createElement('li');
+    item.textContent = `${new Date(review.timestamp).toLocaleString('ru-RU')} · ${statuses[review.previous_status]} → ${statuses[review.status]}`;
+    if(review.actor) item.append(document.createTextNode(` · ${review.actor}`));
+    if(review.comment) item.append(document.createTextNode(` · ${review.comment}`));
+    history.append(item);
+  }
+  evidenceCursors = [''];
+  showEvidence(incident.events, incident.evidence_cursor);
+}
+
+async function detail(id){
+  selectedId = id;
+  history.replaceState(null, '', location.pathname + location.search + '#incident=' + id);
+  const request = ++detailRequest;
+  try {
+    const incident = await api('/api/incidents/' + id + '?summary=1');
+    if(request === detailRequest) showDetail(incident);
+  } catch(error) {
+    if(request === detailRequest) el('error').textContent = error.message;
+  }
+}
+
+async function evidencePage(direction){
+  const request = ++detailRequest;
+  const cursors = direction > 0 ? [...evidenceCursors, evidenceNext] : evidenceCursors.slice(0, -1);
+  el('evidence-prev').disabled = el('evidence-next').disabled = true;
+  try {
+    const page = await api(`/api/incidents/${selectedId}/events?cursor=${encodeURIComponent(cursors.at(-1))}`);
+    if(request !== detailRequest) return;
+    evidenceCursors = cursors;
+    showEvidence(page.items, page.next_cursor);
+  } catch(error) {
+    if(request !== detailRequest) return;
+    el('error').textContent = error.message;
+    el('evidence-prev').disabled = evidenceCursors.length === 1;
+    el('evidence-next').disabled = !evidenceNext;
+  }
+}
+el('evidence-prev').onclick = () => evidencePage(-1);
+el('evidence-next').onclick = () => evidencePage(1);
+el('review-status').onchange = () => {
+  el('review-comment').required = el('review-status').value === 'false_positive';
+};
+el('assign-form').onsubmit = async event => {
+  event.preventDefault();
+  const incident = currentDetail;
+  if(!incident || selectedId !== incident.id) return;
+  const button = event.currentTarget.querySelector('button');
+  button.disabled = true;
+  try {
+    const updated = await api('/api/incidents/' + incident.id + '/assign', {method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({assignee: el('assignee').value, expected_revision: incident.review_revision})});
+    if(selectedId === incident.id) showDetail(updated);
+  } catch(error) { el('review-error').textContent = error.message + '. Обновите карточку и повторите назначение.'; }
+  finally { button.disabled = false; }
+};
+el('review-form').onsubmit = async event => {
+  event.preventDefault();
+  const incident = currentDetail;
+  if(!incident || selectedId !== incident.id) return;
+  const status = el('review-status').value;
+  const comment = el('review-comment').value.trim();
+  if(status === 'false_positive' && !comment){
+    el('review-error').textContent = 'Укажите причину ложного срабатывания.';
+    return;
+  }
+  el('review-save').disabled = true;
+  try {
+    const response = await fetch(`/api/incidents/${incident.id}/review`, {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({status, comment, expected_status: incident.status, expected_revision: incident.review_revision})
+    });
+    if(response.status === 409) throw Error('Статус изменился. Откройте карточку повторно.');
+    if(!response.ok) throw Error('Не удалось сохранить решение. Код ' + response.status);
+    const updated = await response.json();
+    if(selectedId === incident.id) showDetail(updated);
+    await refresh();
+  } catch(error) {
+    if(selectedId === incident.id) el('review-error').textContent = error.message;
+  } finally {
+    el('review-save').disabled = false;
+  }
+};
+const tables = {
+  incidents: {form: 'incident-filters', filters: {}, cursors: [''], next: null, request: null, error: ''},
+  events: {form: 'event-filters', filters: {}, cursors: [''], next: null, request: null, error: ''}
+};
+
+function saveFilters(){
+  const params = new URLSearchParams();
+  for(const [kind,state] of Object.entries(tables)){
+    for(const [key,value] of Object.entries(state.filters)) params.set(kind + '.' + key, value);
+  }
+  history.replaceState(null, '', location.pathname + (params.size ? '?' + params : '') + location.hash);
+}
+for(const [kind,state] of Object.entries(tables)){
+  const params = new URLSearchParams(location.search);
+  for(const input of el(state.form).elements){
+    if(!input.name) continue;
+    const value = params.get(kind + '.' + input.name);
+    if(value){
+      if(input.name === 'since' || input.name === 'until'){
+        const parsed = new Date(value);
+        if(!Number.isFinite(parsed.getTime())) continue;
+        input.value = new Date(parsed.getTime() - parsed.getTimezoneOffset()*60000).toISOString().slice(0,16);
+      } else input.value = value;
+      state.filters[input.name] = value;
+    }
+  }
+}
+
+function renderRows(kind, items){
+  const body = el(kind);
+  const incidents = kind === 'incidents';
+  body.replaceChildren();
+  if(incidents) el('count').textContent = items.length ? `(${items.length} на странице)` : '';
+  for(const item of items){
+    const tr = document.createElement('tr');
+    if(incidents){
+      [names[item.type] || item.type, item.service, item.source_ip, date(item.end_ts), item.severity,
+        item.evidence_count, statuses[item.status]].forEach(value => cell(tr, value));
+      const open = document.createElement('button');
+      open.textContent = 'Открыть';
+      open.onclick = () => detail(item.id);
+      cell(tr, '').append(open);
+    } else {
+      [date(item.ts), item.service, item.category, item.message, item.level].forEach(value => cell(tr, value ?? ''));
+      const actions = cell(tr, '');
+      if(operator && item.id) actions.append(rawButton(item.id));
+    }
+    body.append(tr);
+  }
+  if(!items.length){
+    const tr = document.createElement('tr');
+    cell(tr, incidents ? 'Инцидентов пока нет или фильтр не дал результатов.' :
+      'Событий пока нет или фильтр не дал результатов.').colSpan = incidents ? 8 : 6;
+    body.append(tr);
+  }
+}
+
+async function loadTable(kind, cursors = tables[kind].cursors){
+  const state = tables[kind];
+  state.request?.abort();
+  const request = new AbortController();
+  state.request = request;
+  const params = new URLSearchParams({...state.filters, page_size: '25', summary: '1', cursor: cursors.at(-1)});
+  el(kind + '-prev').disabled = el(kind + '-next').disabled = true;
+  try {
+    const page = await api('/api/' + kind + '?' + params, {signal: request.signal});
+    if(state.request !== request) return;
+    state.cursors = cursors;
+    state.next = page.next_cursor;
+    state.error = '';
+    renderRows(kind, page.items);
+    el(kind + '-page').textContent = 'Страница ' + cursors.length;
+  } catch(error) {
+    if(state.request === request) state.error = 'Не удалось обновить данные: ' + error.message;
+  } finally {
+    if(state.request === request){
+      state.request = null;
+      el(kind + '-prev').disabled = state.cursors.length === 1;
+      el(kind + '-next').disabled = !state.next;
+      el('error').textContent = Object.values(tables).map(table => table.error).filter(Boolean).join(' · ');
+    }
+  }
+}
+
+for(const [kind,state] of Object.entries(tables)){
+  el(state.form).onsubmit = event => {
+    event.preventDefault();
+    state.filters = Object.fromEntries([...new FormData(event.currentTarget)].filter(([,value]) => value.trim()));
+    for(const key of ['since', 'until']) if(state.filters[key]) state.filters[key] = new Date(state.filters[key]).toISOString();
+    state.cursors = [''];
+    state.next = null;
+    saveFilters();
+    loadTable(kind);
+  };
+  el(kind + '-prev').onclick = () => loadTable(kind, state.cursors.slice(0, -1));
+  el(kind + '-next').onclick = () => loadTable(kind, [...state.cursors,state.next]);
+}
+
+el('export-reviews').onclick = async () => {
+  const button = el('export-reviews');
+  button.disabled = true;
+  const parts = ['['];
+  const filters = tables.incidents.filters;
+  let before = 0;
+  let hasRows = false;
+  try {
+    do {
+      const params = new URLSearchParams({...filters, before});
+      const page = await api('/api/reviews/export?' + params);
+      if(page.items.length){
+        if(hasRows) parts.push(',');
+        parts.push(JSON.stringify(page.items).slice(1, -1));
+        hasRows = true;
+      }
+      before = page.next_before;
+    } while(before);
+    const url = URL.createObjectURL(new Blob([...parts, ']'], {type: 'application/json'}));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'logwatch-reviews.json';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch(error) {
+    el('error').textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+};
+
+async function refresh(){
+  try {
+    const [health, session] = await Promise.all([api('/health'), api('/api/session')]);
+    operator = session.role === 'operator';
+    el('classifier-name').textContent = health.classifier;
+    await Promise.all(Object.keys(tables).map(kind => loadTable(kind)));
+    await loadSystem();
+    const match = /^#incident=([1-9][0-9]{0,18})$/.exec(location.hash);
+    if(!selectedId && match) await detail(Number(match[1]));
+  } catch(error) {
+    el('error').textContent = error.message;
+  }
+}
+el('refresh').onclick = refresh;
+el('hide').onclick = () => { ++detailRequest; selectedId = null; currentDetail = null; el('detail').hidden = true; history.replaceState(null, '', location.pathname + location.search); };
+refresh();
+let autoDetailPending = false;
+async function refreshDetail(){
+  if(autoDetailPending || !selectedId || !currentDetail || evidenceCursors.length > 1 ||
+    el('review-comment').value || el('review-status').value || el('assignee').value !== (currentDetail.assignee || '')) return;
+  const id = selectedId, revision = detailRequest;
+  autoDetailPending = true;
+  try {
+    const updated = await api('/api/incidents/' + id + '?summary=1');
+    if(id === selectedId && revision === detailRequest && !el('review-comment').value && !el('review-status').value &&
+      el('assignee').value === (currentDetail.assignee || '') && JSON.stringify(updated) !== JSON.stringify(currentDetail)) showDetail(updated);
+  } catch(error) { el('review-error').textContent = 'Не удалось обновить карточку: ' + error.message; }
+  finally { autoDetailPending = false; }
+}
+setInterval(() => {
+  for(const [kind, state] of Object.entries(tables)) if(!state.request && state.cursors.length === 1) loadTable(kind);
+  refreshDetail();
+}, 5000);
+setInterval(loadSystem, 15000);
+</script></html>

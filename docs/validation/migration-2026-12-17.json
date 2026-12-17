@@ -1,0 +1,27 @@
+{
+  "date": "2026-12-17",
+  "backend": "postgresql",
+  "analyzer_import": {
+    "events": 1100,
+    "incidents": 11,
+    "evidence": 48,
+    "incident_reviews": 0,
+    "quarantine": 0,
+    "source_stats": 3
+  },
+  "demo_import": {
+    "users": 2,
+    "sessions": 0
+  },
+  "product_tests_run": false,
+  "retained_volumes": [
+    "logwatch_logwatch-data",
+    "logwatch_demo-accounts",
+    "logwatch_logwatch-backups"
+  ],
+  "snapshots": {
+    "demo-accounts-before-postgres.sqlite3": "d96a75e12e34a3ba6ea0e7375a37ad42d8ad3bc27bd7d6b09fc9bf2eca55606d",
+    "logwatch-before-postgres.sqlite3": "e30b6f29385906cc0c5926b94693ccfe3eb2f58dda2556506a04a804defeaa14"
+  },
+  "postgres_dump": "after-postgres.dump"
+}

@@ -1,0 +1,29 @@
+services:
+  gitea:
+    image: gitea/gitea:1.27@sha256:87a67ee09d3ae0d1df5fda5dcda3e2a1f9236a45b0a59025d6e00e46adc43bef
+    environment:
+      GITEA__database__DB_TYPE: sqlite3
+      GITEA__security__INSTALL_LOCK: "true"
+      GITEA__server__DISABLE_SSH: "true"
+      GITEA__server__ROOT_URL: "http://127.0.0.1:${GITEA_LAB_PORT:-13005}/"
+      GITEA__service__DISABLE_REGISTRATION: "true"
+      GITEA__log__MODE: console
+      GITEA__log__LEVEL: Info
+      GITEA__log__logger_router_MODE: console
+    ports:
+      - "127.0.0.1:${GITEA_LAB_PORT:-13005}:3000"
+    volumes:
+      - gitea-data:/data
+    depends_on:
+      collector:
+        condition: service_started
+    logging:
+      driver: fluentd
+      options:
+        fluentd-address: "127.0.0.1:${FLUENTD_PORT:-24224}"
+        fluentd-async: "true"
+        fluentd-sub-second-precision: "true"
+        tag: demo.gitea
+
+volumes:
+  gitea-data:

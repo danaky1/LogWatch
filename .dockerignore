@@ -1,0 +1,11 @@
+*
+!Dockerfile
+!requirements.txt
+!logwatch/
+!logwatch/**
+!demo/
+!demo/**
+!models/
+!models/model.json
+**/__pycache__/
+**/*.pyc

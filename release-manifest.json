@@ -1,0 +1,21 @@
+{
+  "product_version": "0.9.0",
+  "format": "logwatch-tfidf-logreg-v1",
+  "model": "models/model.json",
+  "model_sha256": "fa0965db5bdb4002d4b2d4986a8d2074bf5300ef199814ab88f24bae8027ca46",
+  "classifier": "hybrid-fa0965db5bdb",
+  "training_corpus_sha256": "b2d1839369afafc22655611e5c1bbdd4433d383c3590a8da2cbbb7b615a64dab",
+  "training_corpus_lf_sha256": "a71a8d94839bb0a420a6f83f88db4f08ab6a97a046a626c36c4aa428e408df14",
+  "training_corpus_generator": "scripts/build_dataset.py",
+  "training_entry_point": "scripts/train_model.py",
+  "training_dependencies": "requirements-ml-lock.txt",
+  "images": {
+    "python": "python:3.11-slim@sha256:07d4824036af339fa1b6ef769cc99d9c10a141769538b52b3b597c84f7a7b535",
+    "postgresql": "postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73",
+    "nginx": "nginx:1.30-alpine@sha256:0e52bd054126cdc040b1276c0af347aeb02a41b9cfe305d6094767ac30e97949",
+    "fluentd": "fluentd:v1.18-debian-1@sha256:e864a1b77aba7a59882a804f63e5f08f4a51dc84ddbd25a6ca0786a5d38080f5",
+    "grafana": "grafana/grafana@sha256:ac461fb352abc50da10a51c7d02462e9c05488f11f53f14b3ad79a8145f638a0",
+    "gitea": "gitea/gitea:1.27@sha256:87a67ee09d3ae0d1df5fda5dcda3e2a1f9236a45b0a59025d6e00e46adc43bef",
+    "gitea_comparison": "gitea/gitea:1.26.3@sha256:8b388261a1ffd23fc49cf01400076d3d1781409280fa3b1f002ed5548422b2dd"
+  }
+}

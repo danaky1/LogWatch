@@ -1,0 +1,113 @@
+name: LogWatch checks
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  python-and-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+        env:
+          POSTGRES_USER: logwatch
+          POSTGRES_PASSWORD: ci-test-password
+          POSTGRES_DB: logwatch_tests
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U logwatch -d logwatch_tests"
+          --health-interval 2s --health-timeout 3s --health-retries 20
+    env:
+      LOGWATCH_TEST_POSTGRES_DSN: host=127.0.0.1 user=logwatch password=ci-test-password dbname=logwatch_tests
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements.txt -r requirements-ml-lock.txt playwright
+      - run: python -m scripts.verify_release
+      - run: python -m unittest discover -s tests -v
+      - run: python -m playwright install --with-deps chromium
+      - run: python -m scripts.check_browser
+      - run: python -m scripts.check_browser --model models/model.json
+
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      LOGWATCH_PORT: '18084'
+      DEMO_APP_PORT: '18004'
+      NGINX_PORT: '18005'
+      FLUENTD_PORT: '34228'
+      CLASSIFIER_MODE: contextual
+      LOGWATCH_REQUIRE_AUTH: '0'
+      LOGWATCH_STORAGE_PASSWORD: ci-storage-password
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -c "from pathlib import Path; Path('.env').write_text('LOGWATCH_REQUIRE_AUTH=0\n')"
+      - run: docker compose --profile demo -p logwatch-ci config --quiet
+      - run: docker compose --profile demo -p logwatch-ci up --build -d --wait --wait-timeout 60
+      - run: python -m scripts.check_compose --project logwatch-ci
+      - if: failure()
+        run: docker compose -p logwatch-ci logs --tail 100 analyzer collector
+      - if: always()
+        run: docker compose -p logwatch-ci down
+
+  postgres-scale:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      LOGWATCH_REQUIRE_AUTH: '0'
+      LOGWATCH_STORAGE_PASSWORD: ci-storage-password
+      LOGWATCH_PORT: '18090'
+      DEMO_APP_PORT: '18091'
+      NGINX_PORT: '18092'
+      FLUENTD_PORT: '34234'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements.txt
+      - run: python -c "from pathlib import Path; Path('.env').write_text('LOGWATCH_REQUIRE_AUTH=0\n')"
+      - run: docker compose --profile demo -p logwatch-ci-scale -f compose.yaml up --build -d --wait --scale worker=2
+      - run: python -m scripts.check_postgres_scale --project logwatch-ci-scale
+      - run: python -m scripts.postgres_maintenance --project logwatch-ci-scale backup instance/ci.dump
+      - run: python -m scripts.postgres_maintenance --project logwatch-ci-scale restore instance/ci.dump --into logwatch_restore_check
+      - run: python -m scripts.postgres_maintenance --project logwatch-ci-scale --database logwatch_restore_check prune
+      - if: failure()
+        run: docker compose -p logwatch-ci-scale -f compose.yaml logs --tail 50 analyzer worker
+      - if: always()
+        run: docker compose -p logwatch-ci-scale -f compose.yaml down
+
+  protected-installation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      LOGWATCH_PORT: '18096'
+      FLUENTD_PORT: '34236'
+      LOGWATCH_POLICY_PATH: /config/policy.example.json
+      LOGWATCH_HTTPS_PORT: '18443'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m scripts.setup_instance
+      - run: docker compose -p logwatch-ci-product up --build -d --wait --wait-timeout 60
+      - run: python -m scripts.check_install
+      - run: mkdir -p instance/tls && openssl req -x509 -newkey rsa:2048 -nodes -days 1 -keyout instance/tls/privkey.pem -out instance/tls/fullchain.pem -subj /CN=localhost -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1'
+      - run: docker compose -p logwatch-ci-product -f compose.yaml -f deploy/https.compose.yaml up -d --wait gateway
+      - run: python -m scripts.check_install --url https://127.0.0.1:18443 --ca-file instance/tls/fullchain.pem
+      - run: python -m scripts.check_webhook_compose --project logwatch-ci-product
+      - if: failure()
+        run: docker compose -p logwatch-ci-product logs --tail 100 analyzer collector
+      - if: always()
+        run: docker compose --profile '*' -p logwatch-ci-product -f compose.yaml -f deploy/https.compose.yaml down --remove-orphans

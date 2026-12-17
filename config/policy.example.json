@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "max_event_age_hours": 168,
+  "sources": {
+    "my-app": {
+      "fields": {
+        "message": "msg",
+        "timestamp": "time",
+        "event_id": "id",
+        "source_ip": "client.ip",
+        "method": "http.method",
+        "route": "http.route",
+        "http_status": "http.status"
+      }
+    }
+  },
+  "rules": {
+    "authentication_failure": {"threshold": 5, "window_seconds": 60, "severity": "high"},
+    "access_denied": {"threshold": 5, "window_seconds": 60, "severity": "medium"},
+    "dependency_unavailable": {"threshold": 1, "window_seconds": 60, "severity": "high"}
+  },
+  "matches": [
+    {"service": "my-app", "when": {"route": "/session", "http_status": 401}, "category": "authentication_failure"},
+    {"service": "my-app", "when": {"route": "/me", "http_status": 401}, "category": "normal"},
+    {"service": "my-app", "contains": "Storage unavailable", "category": "dependency_unavailable"},
+    {"service": "my-app", "contains": "Storage restored", "category": "normal", "recovery": true}
+  ]
+}

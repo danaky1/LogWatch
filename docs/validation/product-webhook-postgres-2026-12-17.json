@@ -1,0 +1,13 @@
+{
+  "receiver_failed_first_request": true,
+  "attempts": 2,
+  "same_notification_id": true,
+  "duplicates_did_not_notify_again": true,
+  "notifications": {
+    "pending": 0,
+    "delivered": 1,
+    "retrying": 0,
+    "oldest_ts": null,
+    "enabled": true
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "fluentd_delivered": true,
+  "accepted_while_workers_stopped": 10,
+  "rollback_after_worker_crash": true,
+  "unique_events": 9,
+  "duplicates": 1,
+  "quarantine_retried": 1,
+  "evidence_for_out_of_order_login": 5,
+  "isolated_second_client": true,
+  "operator_review": true,
+  "late_recovery_split": true,
+  "sqlite_migration": {
+    "classifier": "rules-v1",
+    "events": 1,
+    "incidents": 1,
+    "evidence": 1,
+    "incident_reviews": 1,
+    "quarantine": 0,
+    "source_stats": 1,
+    "notification_outbox": 0
+  },
+  "product": {
+    "assignment": true,
+    "notification_outbox": true,
+    "policy_upgrade": true
+  },
+  "worker_ml": {
+    "classifier": "context-v2-hybrid-fa0965db5bdb",
+    "category": "access_denied"
+  }
+}

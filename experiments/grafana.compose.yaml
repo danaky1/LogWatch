@@ -1,0 +1,52 @@
+services:
+  grafana-db:
+    image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    environment:
+      POSTGRES_USER: grafana
+      POSTGRES_PASSWORD: logwatch-local-db
+      POSTGRES_DB: grafana
+    volumes:
+      - grafana-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U grafana -d grafana"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+  grafana:
+    image: grafana/grafana@sha256:ac461fb352abc50da10a51c7d02462e9c05488f11f53f14b3ad79a8145f638a0
+    ports:
+      - "127.0.0.1:${GRAFANA_LAB_PORT:-13000}:3000"
+    environment:
+      GF_DATABASE_TYPE: postgres
+      GF_DATABASE_HOST: grafana-db:5432
+      GF_DATABASE_NAME: grafana
+      GF_DATABASE_USER: grafana
+      GF_DATABASE_PASSWORD: logwatch-local-db
+      GF_DATABASE_SSL_MODE: disable
+      GF_SECURITY_ADMIN_USER: logwatch-admin
+      GF_SECURITY_ADMIN_PASSWORD: logwatch-local-admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_USERS_AUTO_ASSIGN_ORG_ROLE: Viewer
+      GF_AUTH_BASIC_ENABLED: "true"
+      GF_LOG_MODE: console
+      GF_LOG_CONSOLE_FORMAT: json
+      GF_SERVER_ROUTER_LOGGING: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+    depends_on:
+      grafana-db:
+        condition: service_healthy
+      collector:
+        condition: service_started
+    logging:
+      driver: fluentd
+      options:
+        fluentd-address: "127.0.0.1:${FLUENTD_PORT:-24224}"
+        fluentd-async: "true"
+        fluentd-sub-second-precision: "true"
+        tag: demo.grafana
+
+volumes:
+  grafana-db-data:

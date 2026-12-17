@@ -1,0 +1,349 @@
+{
+  "batches": 64,
+  "parallel_producers": 4,
+  "rounds": 2,
+  "summary": {
+    "independent_services": {
+      "1": {
+        "median_events_per_second": 560.9,
+        "median_p95_card_ms": 6227.2
+      },
+      "2": {
+        "median_events_per_second": 1043.3,
+        "median_p95_card_ms": 3034.7
+      },
+      "4": {
+        "median_events_per_second": 1443.8,
+        "median_p95_card_ms": 1742.4
+      }
+    },
+    "single_service": {
+      "1": {
+        "median_events_per_second": 238.3,
+        "median_p95_card_ms": 14848.5
+      },
+      "2": {
+        "median_events_per_second": 239.4,
+        "median_p95_card_ms": 292.8
+      },
+      "4": {
+        "median_events_per_second": 233.8,
+        "median_p95_card_ms": 276.1
+      }
+    }
+  },
+  "runs": [
+    {
+      "workload": "independent_services",
+      "round": 1,
+      "workers": 1,
+      "processed_events": 4112,
+      "matched_incidents": 48,
+      "evidence_links": 1040,
+      "peak_pending_events": 3742,
+      "seconds_to_drain": 6.733,
+      "events_per_second": 610.7,
+      "admission": {
+        "samples": 64,
+        "p50_ms": 43.848,
+        "p95_ms": 60.122
+      },
+      "read_incidents": {
+        "samples": 48,
+        "p50_ms": 28.97,
+        "p95_ms": 38.993
+      },
+      "until_card": {
+        "samples": 16,
+        "p50_ms": 2733.392,
+        "p95_ms": 5732.259
+      }
+    },
+    {
+      "workload": "independent_services",
+      "round": 1,
+      "workers": 2,
+      "processed_events": 4112,
+      "matched_incidents": 48,
+      "evidence_links": 1040,
+      "peak_pending_events": 3421,
+      "seconds_to_drain": 4.05,
+      "events_per_second": 1015.2,
+      "admission": {
+        "samples": 64,
+        "p50_ms": 40.21,
+        "p95_ms": 58.055
+      },
+      "read_incidents": {
+        "samples": 30,
+        "p50_ms": 25.435,
+        "p95_ms": 42.345
+      },
+      "until_card": {
+        "samples": 16,
+        "p50_ms": 1628.893,
+        "p95_ms": 3133.141
+      }
+    },
+    {
+      "workload": "independent_services",
+      "round": 1,
+      "workers": 4,
+      "processed_events": 4112,
+      "matched_incidents": 48,
+      "evidence_links": 1040,
+      "peak_pending_events": 3003,
+      "seconds_to_drain": 2.75,
+      "events_per_second": 1495.5,
+      "admission": {
+        "samples": 64,
+        "p50_ms": 63.405,
+        "p95_ms": 82.746
+      },
+      "read_incidents": {
+        "samples": 19,
+        "p50_ms": 26.126,
+        "p95_ms": 43.646
+      },
+      "until_card": {
+        "samples": 16,
+        "p50_ms": 1049.456,
+        "p95_ms": 1592.478
+      }
+    },
+    {
+      "workload": "independent_services",
+      "round": 2,
+      "workers": 4,
+      "processed_events": 4112,
+      "matched_incidents": 48,
+      "evidence_links": 1040,
+      "peak_pending_events": 3003,
+      "seconds_to_drain": 2.954,
+      "events_per_second": 1392.1,
+      "admission": {
+        "samples": 64,
+        "p50_ms": 60.232,
+        "p95_ms": 79.719
+      },
+      "read_incidents": {
+        "samples": 20,
+        "p50_ms": 30.888,
+        "p95_ms": 47.939
+      },
+      "until_card": {
+        "samples": 16,
+        "p50_ms": 1377.944,
+        "p95_ms": 1892.414
+      }
+    },
+    {
+      "workload": "independent_services",
+      "round": 2,
+      "workers": 2,
+      "processed_events": 4112,
+      "matched_incidents": 48,
+      "evidence_links": 1040,
+      "peak_pending_events": 3501,
+      "seconds_to_drain": 3.837,
+      "events_per_second": 1071.5,
+      "admission": {
+        "samples": 64,
+        "p50_ms": 46.534,
+        "p95_ms": 69.822
+      },
+      "read_incidents": {
+        "samples": 28,
+        "p50_ms": 20.111,
+        "p95_ms": 40.183
+      },
+      "until_card": {
+        "samples": 16,
+        "p50_ms": 1737.888,
+        "p95_ms": 2936.348
+      }
+    },
+    {
+      "workload": "independent_services",
+      "round": 2,
+      "workers": 1,
+      "processed_events": 4112,
+      "matched_incidents": 48,
+      "evidence_links": 1040,
+      "peak_pending_events": 3790,
+      "seconds_to_drain": 8.048,
+      "events_per_second": 511.0,
+      "admission": {
+        "samples": 64,
+        "p50_ms": 37.218,
+        "p95_ms": 83.913
+      },
+      "read_incidents": {
+        "samples": 58,
+        "p50_ms": 25.521,
+        "p95_ms": 42.711
+      },
+      "until_card": {
+        "samples": 16,
+        "p50_ms": 3407.485,
+        "p95_ms": 6722.164
+      }
+    },
+    {
+      "workload": "single_service",
+      "round": 1,
+      "workers": 1,
+      "processed_events": 4112,
+      "matched_incidents": 17,
+      "evidence_links": 1040,
+      "peak_pending_events": 3855,
+      "seconds_to_drain": 17.965,
+      "events_per_second": 228.9,
+      "admission": {
+        "samples": 64,
+        "p50_ms": 36.017,
+        "p95_ms": 58.497
+      },
+      "read_incidents": {
+        "samples": 127,
+        "p50_ms": 29.611,
+        "p95_ms": 40.738
+      },
+      "until_card": {
+        "samples": 16,
+        "p50_ms": 5174.151,
+        "p95_ms": 15467.966
+      }
+    },
+    {
+      "workload": "single_service",
+      "round": 1,
+      "workers": 2,
+      "processed_events": 4112,
+      "matched_incidents": 17,
+      "evidence_links": 1040,
+      "peak_pending_events": 3841,
+      "seconds_to_drain": 18.637,
+      "events_per_second": 220.6,
+      "admission": {
+        "samples": 64,
+        "p50_ms": 37.776,
+        "p95_ms": 88.977
+      },
+      "read_incidents": {
+        "samples": 130,
+        "p50_ms": 29.909,
+        "p95_ms": 45.239
+      },
+      "until_card": {
+        "samples": 16,
+        "p50_ms": 184.676,
+        "p95_ms": 269.698
+      }
+    },
+    {
+      "workload": "single_service",
+      "round": 1,
+      "workers": 4,
+      "processed_events": 4112,
+      "matched_incidents": 17,
+      "evidence_links": 1040,
+      "peak_pending_events": 3777,
+      "seconds_to_drain": 16.558,
+      "events_per_second": 248.3,
+      "admission": {
+        "samples": 64,
+        "p50_ms": 41.333,
+        "p95_ms": 73.873
+      },
+      "read_incidents": {
+        "samples": 118,
+        "p50_ms": 28.092,
+        "p95_ms": 38.657
+      },
+      "until_card": {
+        "samples": 16,
+        "p50_ms": 177.697,
+        "p95_ms": 267.687
+      }
+    },
+    {
+      "workload": "single_service",
+      "round": 2,
+      "workers": 4,
+      "processed_events": 4112,
+      "matched_incidents": 17,
+      "evidence_links": 1040,
+      "peak_pending_events": 3840,
+      "seconds_to_drain": 18.755,
+      "events_per_second": 219.3,
+      "admission": {
+        "samples": 64,
+        "p50_ms": 46.144,
+        "p95_ms": 68.546
+      },
+      "read_incidents": {
+        "samples": 134,
+        "p50_ms": 25.981,
+        "p95_ms": 38.093
+      },
+      "until_card": {
+        "samples": 16,
+        "p50_ms": 197.66,
+        "p95_ms": 284.461
+      }
+    },
+    {
+      "workload": "single_service",
+      "round": 2,
+      "workers": 2,
+      "processed_events": 4112,
+      "matched_incidents": 17,
+      "evidence_links": 1040,
+      "peak_pending_events": 3840,
+      "seconds_to_drain": 15.928,
+      "events_per_second": 258.2,
+      "admission": {
+        "samples": 64,
+        "p50_ms": 55.019,
+        "p95_ms": 79.609
+      },
+      "read_incidents": {
+        "samples": 114,
+        "p50_ms": 28.637,
+        "p95_ms": 39.985
+      },
+      "until_card": {
+        "samples": 16,
+        "p50_ms": 193.572,
+        "p95_ms": 315.93
+      }
+    },
+    {
+      "workload": "single_service",
+      "round": 2,
+      "workers": 1,
+      "processed_events": 4112,
+      "matched_incidents": 17,
+      "evidence_links": 1040,
+      "peak_pending_events": 3919,
+      "seconds_to_drain": 16.598,
+      "events_per_second": 247.7,
+      "admission": {
+        "samples": 64,
+        "p50_ms": 44.186,
+        "p95_ms": 66.652
+      },
+      "read_incidents": {
+        "samples": 119,
+        "p50_ms": 28.384,
+        "p95_ms": 39.893
+      },
+      "until_card": {
+        "samples": 16,
+        "p50_ms": 5136.235,
+        "p95_ms": 14229.01
+      }
+    }
+  ]
+}
